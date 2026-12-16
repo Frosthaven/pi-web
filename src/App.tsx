@@ -567,6 +567,16 @@ export default function App() {
     if (sessionIdParam == null || sessionIdParam === NEW_SESSION_ROUTE_PARAM) return null;
     return decodeRouteParam(sessionIdParam);
   }, [sessionIdParam]);
+  // The header shows the conversation title, like llamachat, not the file id.
+  const activeSessionTitle = useMemo(() => {
+    if (!activeSessionFile) return null;
+    const base = activeSessionFile.split('/').pop();
+    const summary = sessions.find(
+      (s) =>
+        s.file === activeSessionFile || s.file.split('/').pop() === base || s.id === activeSessionFile,
+    );
+    return summary?.firstPrompt ?? null;
+  }, [sessions, activeSessionFile]);
   const isProjectsView = pathSegments.length === 0;
   const isSessionsView = pathSegments.length === 1;
   const isHistoryView = pathSegments.length === 2;
@@ -1901,7 +1911,7 @@ export default function App() {
                 {selectedProjectCwd ? shortenCwd(selectedProjectCwd) : 'folder not selected'}
               </div>
               <div className="text-xs truncate text-pi-muted">
-                {activeSessionFile ? activeSessionFile.split('/').pop() : 'new session'}
+                {activeSessionTitle ?? 'new session'}
               </div>
             </div>
             <button

@@ -319,6 +319,22 @@ select {
   animation: pulse-dot 1s infinite;
 }
 
+/* The working line spins while the agent is working, like the pi CLI. */
+@keyframes pi-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pi-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-pi-border-muted);
+  border-top-color: var(--color-pi-accent);
+  border-radius: 999px;
+  animation: pi-spin 0.9s linear infinite;
+}
+
 .select-fit-content {
   field-sizing: content;
 }

@@ -533,6 +533,20 @@ export default function App() {
   const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>('off');
   const [selectedProvider, setSelectedProvider] = useState<string>('');
   const [promptQueue, setPromptQueue] = useState<QueuedPrompt[]>([]);
+  // Seconds the agent has been working, for the animated working line.
+  const [workingElapsed, setWorkingElapsed] = useState(0);
+  useEffect(() => {
+    if (!isStreaming) {
+      setWorkingElapsed(0);
+      return;
+    }
+    const started = Date.now();
+    const id = window.setInterval(
+      () => setWorkingElapsed(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    return () => window.clearInterval(id);
+  }, [isStreaming]);
   const [composerAttachments, setComposerAttachments] = useState<ComposerAttachment[]>([]);
   const [composerNotice, setComposerNotice] = useState<string | null>(null);
   const [sessionStats, setSessionStats] = useState<SessionStats | null>(null);
@@ -827,6 +841,8 @@ export default function App() {
       selectedProjectCwd ? sessions.filter((session) => session.cwd === selectedProjectCwd) : [],
     [selectedProjectCwd, sessions],
   );
+  // The most recent sessions across every folder, shown first on the start page.
+  const recentSessions = useMemo(() => sessions.slice(0, 8), [sessions]);
 
   useEffect(() => {
     if (selectedProvider !== effectiveSelectedProvider) {
@@ -1865,6 +1881,27 @@ export default function App() {
     <div className="flex flex-col h-full bg-pi-page-bg text-pi-text text-sm font-mono overflow-hidden">
       {isProjectsView && (
         <main className="flex-1 overflow-y-auto px-4 py-5 md:px-6">
+          {recentSessions.length > 0 && (
+            <div className="mx-auto mb-6 max-w-3xl">
+              <div className="mb-2 text-xs text-pi-muted">recent sessions</div>
+              <div className="flex flex-col gap-2">
+                {recentSessions.map((s) => (
+                  <button
+                    key={`${s.cwd}/${s.file}`}
+                    onClick={() => switchSession(s.cwd, s.file)}
+                    className="rounded-lg bg-pi-card-bg px-3 py-2 text-left hover:bg-pi-user-bg cursor-pointer"
+                    style={{ boxShadow: 'var(--pi-elevation-card)' }}
+                  >
+                    <div className="truncate text-pi-text">{s.firstPrompt || s.id.slice(0, 8)}</div>
+                    <div className="truncate text-[11px] text-pi-dim">
+                      {shortenCwd(s.cwd)} · {s.messageCount} msgs ·{' '}
+                      {s.timestamp ? new Date(s.timestamp).toLocaleString() : ''}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <FolderBrowser
             cwd={folderBrowserCwd}
             folders={folderEntries}
@@ -1990,6 +2027,13 @@ export default function App() {
           </div>
 
           <div className="pi-statusbar flex items-center gap-3 px-4 py-1.5 md:px-6 border-t border-pi-border-muted bg-pi-card-bg text-xs text-pi-muted flex-wrap">
+            {isStreaming && (
+              <span className="flex items-center gap-2 text-pi-muted">
+                <span className="pi-spinner" aria-hidden="true" />
+                <span>working</span>
+                <span className="text-pi-dim">{workingElapsed}s</span>
+              </span>
+            )}
             {sessionStats && (
               <span className="flex items-center gap-2 text-pi-dim flex-wrap">
                 {sessionStats.tokens.input > 0 && (

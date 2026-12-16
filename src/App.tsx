@@ -39,6 +39,8 @@ type MessageEntry = {
   provider?: string;
   timestamp?: number;
   usage?: Usage;
+  // Set on prompts that are submitted but not yet read by the agent.
+  queued?: boolean;
 };
 
 type ParsedMessage = {
@@ -1962,9 +1964,12 @@ export default function App() {
                         ? '[queued image]'
                         : `[${queued.images.length} queued images]`
                       : '[queued message]';
+                  // A queued prompt looks like a user message, half transparent,
+                  // until the agent reads it.
                   return {
                     id: queued.id,
-                    role: 'steering',
+                    role: 'user',
+                    queued: true,
                     parts: [
                       {
                         type: 'text',
@@ -2249,9 +2254,11 @@ function MessageBubble({ msg }: { msg: MessageEntry }) {
   // llamachat layout: a user message is a right-aligned bubble, assistant text
   // sits plain on the page, and tool-only output stays a quiet muted block.
   const wrapperClass = isUser ? 'mb-2 flex min-w-0 justify-end' : 'mb-2 min-w-0';
-  // A user message wears the same blue as the send button.
+  // A user message wears the same blue as the send button. A queued message
+  // keeps the same shape and alignment but sits at half transparency.
+  const queuedClass = msg.queued ? ' opacity-50' : '';
   const bubbleClass = isUser
-    ? 'max-w-[85%] rounded-lg bg-pi-accent text-white px-3 py-1.5'
+    ? `max-w-[85%] rounded-lg bg-pi-accent text-white px-3 py-1.5${queuedClass}`
     : isToolOnlyMessage
       ? 'rounded-lg bg-pi-tool-pending px-2 py-1.5'
       : 'px-2 py-1.5';

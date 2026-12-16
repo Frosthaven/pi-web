@@ -203,6 +203,32 @@ main > div:first-child button {
   margin: 0 auto 0.375rem;
 }
 
+/* One height for the model pill, the round buttons and the dialogue selects. */
+:root {
+  --pi-control-h: 36px;
+}
+
+.pi-controls button,
+.pi-controls select {
+  height: var(--pi-control-h);
+  box-sizing: border-box;
+}
+
+/* The icon buttons stay circular at the same height. */
+.pi-controls button.pi-iconbtn {
+  width: var(--pi-control-h);
+}
+
+/* The quiet icon buttons keep a visible circle, disabled or not. */
+.pi-iconbtn-quiet {
+  background: var(--pi-user-bg);
+  border: 1px solid var(--color-pi-border-muted);
+}
+
+.pi-iconbtn-quiet:disabled {
+  opacity: 0.55;
+}
+
 /* The composer is the whole floating sheet, like the llamachat chat form. */
 .pi-composer {
   border-top: 0;

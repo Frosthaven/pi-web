@@ -546,6 +546,20 @@ export default function App() {
   const [hasLoadedSessions, setHasLoadedSessions] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const modelMenuRef = useRef<HTMLDivElement | null>(null);
+  // llamachat leaves the composer un focused at rest, so there is no blinking
+  // caret until the page is touched. Record the first interaction to allow it.
+  const userInteractedRef = useRef(false);
+  useEffect(() => {
+    const mark = () => {
+      userInteractedRef.current = true;
+    };
+    document.addEventListener('pointerdown', mark, { once: true });
+    document.addEventListener('keydown', mark, { once: true });
+    return () => {
+      document.removeEventListener('pointerdown', mark);
+      document.removeEventListener('keydown', mark);
+    };
+  }, []);
 
   // Close the model menu on an outside click or Escape.
   useEffect(() => {
@@ -723,6 +737,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isHistoryView || !hasActiveSession || !shouldAutoFocusInput()) return;
+    if (!userInteractedRef.current) return;
     requestAnimationFrame(() => {
       const input = inputRef.current;
       if (!input || input.disabled) return;
@@ -1772,7 +1787,8 @@ export default function App() {
     setComposerNotice(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
 
-    if (isIPhoneDevice()) inputRef.current?.blur();
+    // Return the caret to rest after sending, like the llamachat rest state.
+    inputRef.current?.blur();
     if (isStreaming) {
       setPromptQueue((q) => [
         ...q,
@@ -2089,7 +2105,7 @@ export default function App() {
                 }}
                 className="prompt-input w-full bg-transparent text-pi-control-fg border-0 px-0 py-1 font-mono leading-5 resize-none min-h-[var(--composer-control-size)] max-h-[200px] outline-none disabled:opacity-50 disabled:cursor-default"
               />
-              <div className="flex items-center gap-2">
+              <div className="pi-controls flex items-center gap-2">
                 <button
                   onClick={openAttachmentPicker}
                   disabled={!hasActiveSession || !modelSupportsAttachments}
@@ -2101,7 +2117,7 @@ export default function App() {
                         : 'selected model does not support file attachments'
                   }
                   aria-label="attach file"
-                  className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full text-pi-muted hover:text-pi-accent hover:bg-pi-user-bg cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                  className="pi-iconbtn pi-iconbtn-quiet h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full text-pi-muted hover:text-pi-accent hover:bg-pi-user-bg cursor-pointer disabled:opacity-40 disabled:cursor-default"
                 >
                   <svg
                     width="18"
@@ -2152,7 +2168,7 @@ export default function App() {
                       <div
                         role="dialog"
                         aria-label="model settings"
-                        className="absolute bottom-full right-0 z-20 mb-2 flex w-64 flex-col gap-2 rounded-xl bg-pi-card-bg p-2"
+                        className="pi-controls absolute bottom-full right-0 z-20 mb-2 flex w-64 flex-col gap-2 rounded-xl bg-pi-card-bg p-2"
                         style={{ boxShadow: 'var(--pi-elevation-card)' }}
                       >
                         <label className="flex items-center justify-between gap-2 text-[11px] text-pi-muted">
@@ -2210,7 +2226,7 @@ export default function App() {
                     disabled={!isConnected}
                     title={isStreaming ? 'queue message' : 'send'}
                     aria-label={isStreaming ? 'queue message' : 'send message'}
-                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full bg-pi-accent text-white cursor-pointer hover:opacity-90 disabled:opacity-40 disabled:cursor-default disabled:bg-pi-border-muted"
+                    className="pi-iconbtn h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full bg-pi-accent text-white cursor-pointer hover:opacity-90 disabled:opacity-40 disabled:cursor-default disabled:bg-pi-border-muted"
                   >
                     <svg
                       width="18"
@@ -2223,15 +2239,16 @@ export default function App() {
                       strokeLinejoin="round"
                       aria-hidden="true"
                     >
-                      <line x1="2" y1="9" x2="16" y2="9" />
-                      <polyline points="10,3 16,9 10,15" />
+                      {/* An up arrow, like the llamachat send button. */}
+                      <line x1="9" y1="16" x2="9" y2="2.5" />
+                      <polyline points="3.5,8 9,2.5 14.5,8" />
                     </svg>
                   </button>
                   <button
                     onClick={sendAbort}
                     disabled={!isStreaming || !hasActiveSession}
                     title="stop"
-                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full text-pi-muted hover:text-pi-accent hover:bg-pi-user-bg cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                    className="pi-iconbtn pi-iconbtn-quiet h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full text-pi-muted hover:text-pi-accent hover:bg-pi-user-bg cursor-pointer disabled:opacity-40 disabled:cursor-default"
                   >
                     <svg width="20" height="20" viewBox="0 0 18 18" fill="currentColor">
                       <rect x="4" y="4" width="10" height="10" rx="1.5" />
@@ -2259,8 +2276,9 @@ function MessageBubble({ msg }: { msg: MessageEntry }) {
   // llamachat layout: a user message is a right-aligned bubble, assistant text
   // sits plain on the page, and tool-only output stays a quiet muted block.
   const wrapperClass = isUser ? 'mb-2 flex min-w-0 justify-end' : 'mb-2 min-w-0';
+  // A user message wears the same blue as the send button.
   const bubbleClass = isUser
-    ? 'max-w-[85%] rounded-lg bg-pi-user-bg px-3 py-1.5'
+    ? 'max-w-[85%] rounded-lg bg-pi-accent text-white px-3 py-1.5'
     : isToolOnlyMessage
       ? 'rounded-lg bg-pi-tool-pending px-2 py-1.5'
       : 'px-2 py-1.5';

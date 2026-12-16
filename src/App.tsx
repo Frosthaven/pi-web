@@ -193,15 +193,6 @@ function getInitialFolderBrowserCwdFromUrl(): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function isIPhoneDevice(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  return /iPhone|iPod/i.test(navigator.userAgent);
-}
-
-function shouldAutoFocusInput(): boolean {
-  return !isIPhoneDevice();
-}
-
 const ANSI_ESCAPE_PATTERN =
   // eslint-disable-next-line no-control-regex
   /\u001B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\u0007]*(?:\u0007|\u001B\\))/g;
@@ -546,20 +537,6 @@ export default function App() {
   const [hasLoadedSessions, setHasLoadedSessions] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const modelMenuRef = useRef<HTMLDivElement | null>(null);
-  // llamachat leaves the composer un focused at rest, so there is no blinking
-  // caret until the page is touched. Record the first interaction to allow it.
-  const userInteractedRef = useRef(false);
-  useEffect(() => {
-    const mark = () => {
-      userInteractedRef.current = true;
-    };
-    document.addEventListener('pointerdown', mark, { once: true });
-    document.addEventListener('keydown', mark, { once: true });
-    return () => {
-      document.removeEventListener('pointerdown', mark);
-      document.removeEventListener('keydown', mark);
-    };
-  }, []);
 
   // Close the model menu on an outside click or Escape.
   useEffect(() => {
@@ -734,16 +711,6 @@ export default function App() {
     inputRef.current.style.height = 'auto';
     inputRef.current.style.height = `${Math.min(inputRef.current.scrollHeight, 200)}px`;
   }, [inputValue]);
-
-  useEffect(() => {
-    if (!isHistoryView || !hasActiveSession || !shouldAutoFocusInput()) return;
-    if (!userInteractedRef.current) return;
-    requestAnimationFrame(() => {
-      const input = inputRef.current;
-      if (!input || input.disabled) return;
-      input.focus();
-    });
-  }, [activeSessionFile, hasActiveSession, isHistoryView, isNewSessionRoute, selectedProjectCwd]);
 
   useEffect(() => {
     if (isHistoryView) return;
@@ -1606,7 +1573,6 @@ export default function App() {
       activeRpcSessionRef.current?.sessionFile === file &&
       activeRpcSessionRef.current?.cwd === cwd
     ) {
-      if (shouldAutoFocusInput()) inputRef.current?.focus();
       return;
     }
 
@@ -1617,7 +1583,6 @@ export default function App() {
       scheduleRequestModels(120);
       requestStats();
     }
-    if (shouldAutoFocusInput()) inputRef.current?.focus();
   }
 
   function activateNewSession(cwd: string) {
@@ -1626,7 +1591,6 @@ export default function App() {
       activeRpcSessionRef.current?.sessionFile === null &&
       activeRpcSessionRef.current?.cwd === cwd
     ) {
-      if (shouldAutoFocusInput()) inputRef.current?.focus();
       return;
     }
 
@@ -1635,7 +1599,6 @@ export default function App() {
       scheduleRequestModels(120);
       requestStats();
     }
-    if (shouldAutoFocusInput()) inputRef.current?.focus();
   }
 
   useEffect(() => {

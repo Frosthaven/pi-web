@@ -192,21 +192,22 @@ main > div:first-child button {
   border-radius: 999px;
 }
 
-/* The status row and the composer together form one floating sheet. */
-[class*='flex-wrap'] {
+/* The usage stats sit above the sheet as a quiet line, not inside it. They
+ * keep the sheet's horizontal padding so they line up with the input. */
+.pi-statusbar {
   border-top: 0;
-  border-bottom: 0;
-  background: var(--pi-sheet-bg);
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: transparent;
+  border-radius: 0;
   max-width: var(--pi-column);
   width: calc(100% - 2rem);
-  margin: 0 auto;
+  margin: 0 auto 0.375rem;
 }
 
-div:has(> div > .prompt-input) {
+/* The composer is the whole floating sheet, like the llamachat chat form. */
+.pi-composer {
   border-top: 0;
   background: var(--pi-sheet-bg);
-  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  border-radius: var(--radius-xl);
   max-width: var(--pi-column);
   width: calc(100% - 2rem);
   margin: 0 auto 1rem;
@@ -232,8 +233,11 @@ main > div:first-child {
   justify-content: center;
 }
 
+/* Keep the centred title clear of the floating back button. */
 main > div:first-child > div.min-w-0 {
   text-align: center;
+  max-width: calc(100% - 7rem);
+  margin-inline: auto;
 }
 
 /* Hide the small path line so only the title shows, like llamachat. */

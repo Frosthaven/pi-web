@@ -544,6 +544,25 @@ export default function App() {
   const [composerNotice, setComposerNotice] = useState<string | null>(null);
   const [sessionStats, setSessionStats] = useState<SessionStats | null>(null);
   const [hasLoadedSessions, setHasLoadedSessions] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const modelMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the model menu on an outside click or Escape.
+  useEffect(() => {
+    if (!modelMenuOpen) return;
+    const onPointer = (event: MouseEvent) => {
+      if (!modelMenuRef.current?.contains(event.target as Node)) setModelMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setModelMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [modelMenuOpen]);
 
   const pathSegments = useMemo(
     () => routeLocation.pathname.split('/').filter(Boolean),
@@ -1976,58 +1995,9 @@ export default function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-3 px-4 py-1.5 md:px-6 border-t border-pi-border-muted bg-pi-card-bg text-xs text-pi-muted flex-wrap">
-            {(availableModels.length > 0 || currentModel) && (
-              <span className="flex items-center gap-2.5 flex-wrap">
-                {availableModels.length > 0 && (
-                  <>
-                    <select
-                      value={effectiveSelectedProvider}
-                      onChange={(e) => handleProviderChange(e.target.value)}
-                      disabled={isStreaming}
-                      className="font-mono text-pi-control-fg bg-pi-control-bg border border-pi-border-muted rounded px-1 py-0.5 cursor-pointer disabled:opacity-50 select-fit-content"
-                    >
-                      {providers.map((p) => (
-                        <option key={p} value={p}>
-                          {p}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={selectedModelId}
-                      onChange={(e) => handleModelChange(e.target.value)}
-                      disabled={isStreaming}
-                      className="font-mono text-pi-control-fg bg-pi-control-bg border border-pi-border-muted rounded px-1 py-0.5 cursor-pointer disabled:opacity-50 select-fit-content"
-                    >
-                      {modelsForProvider.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.id}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                )}
-                {availableModels.length === 0 && currentModel && <span>{currentModel.id}</span>}
-                {hasActiveSession && (
-                  <select
-                    value={thinkingLevel}
-                    onChange={(e) => handleThinkingLevelChange(e.target.value)}
-                    disabled={!isConnected || isStreaming || currentModel?.reasoning === false}
-                    aria-label="thinking level"
-                    title="thinking level"
-                    className="font-mono text-pi-control-fg bg-pi-control-bg border border-pi-border-muted rounded px-1 py-0.5 cursor-pointer disabled:opacity-50 select-fit-content"
-                  >
-                    {thinkingLevelOptions.map((level) => (
-                      <option key={level} value={level}>
-                        {level}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </span>
-            )}
+          <div className="pi-statusbar flex items-center gap-3 px-4 py-1.5 md:px-6 border-t border-pi-border-muted bg-pi-card-bg text-xs text-pi-muted flex-wrap">
             {sessionStats && (
-              <span className="flex items-center gap-2 text-pi-dim ml-auto flex-wrap">
+              <span className="flex items-center gap-2 text-pi-dim flex-wrap">
                 {sessionStats.tokens.input > 0 && (
                   <span>↑{formatTokens(sessionStats.tokens.input)}</span>
                 )}
@@ -2057,7 +2027,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="px-4 pb-4 pt-3 md:px-6 border-t border-pi-border-muted bg-pi-card-bg">
+          <div className="pi-composer px-4 pb-4 pt-3 md:px-6 border-t border-pi-border-muted bg-pi-card-bg">
             <input
               ref={fileInputRef}
               type="file"
@@ -2097,7 +2067,10 @@ export default function App() {
               <div className="mb-2 text-[11px] text-pi-warning">{composerNotice}</div>
             )}
 
-            <div className="flex gap-2 items-center">
+            {/* llamachat composer: a borderless input on one floating sheet,
+                with the attach button at the left and the model pill plus send
+                at the right, all inside the same surface. */}
+            <div className="flex flex-col gap-2">
               <span className="sr-only" aria-live="polite">
                 {connectionA11yLabel}
               </span>
@@ -2114,9 +2087,9 @@ export default function App() {
                     sendPrompt();
                   }
                 }}
-                className="prompt-input flex-1 bg-pi-control-bg text-pi-control-fg border border-pi-border-muted rounded-lg px-3 py-2.5 font-mono leading-5 resize-none min-h-[var(--composer-control-size)] max-h-[200px] outline-none focus:border-pi-accent disabled:opacity-50 disabled:cursor-default"
+                className="prompt-input w-full bg-transparent text-pi-control-fg border-0 px-0 py-1 font-mono leading-5 resize-none min-h-[var(--composer-control-size)] max-h-[200px] outline-none disabled:opacity-50 disabled:cursor-default"
               />
-              <div className="flex flex-row gap-1 flex-shrink-0">
+              <div className="flex items-center gap-2">
                 <button
                   onClick={openAttachmentPicker}
                   disabled={!hasActiveSession || !modelSupportsAttachments}
@@ -2128,7 +2101,7 @@ export default function App() {
                         : 'selected model does not support file attachments'
                   }
                   aria-label="attach file"
-                  className="h-[var(--composer-control-size)] aspect-square inline-flex items-center justify-center flex-shrink-0 rounded-lg border border-pi-border-muted text-pi-muted hover:text-pi-accent hover:bg-pi-user-bg cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                  className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full text-pi-muted hover:text-pi-accent hover:bg-pi-user-bg cursor-pointer disabled:opacity-40 disabled:cursor-default"
                 >
                   <svg
                     width="18"
@@ -2144,38 +2117,127 @@ export default function App() {
                     <path d="M6 9.5 10.8 4.7a2.8 2.8 0 1 1 4 4L8.5 15a4 4 0 1 1-5.7-5.7L8.3 3.8" />
                   </svg>
                 </button>
-                <button
-                  onClick={sendPrompt}
-                  disabled={!isConnected}
-                  title={isStreaming ? 'queue message' : 'send'}
-                  aria-label={isStreaming ? 'queue message' : 'send message'}
-                  className="h-[var(--composer-control-size)] aspect-square inline-flex items-center justify-center flex-shrink-0 rounded-lg bg-pi-accent text-white cursor-pointer hover:opacity-90 disabled:opacity-40 disabled:cursor-default disabled:bg-pi-border-muted"
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 18 18"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+                <div className="ml-auto flex items-center gap-2">
+                  {/* One pill for the model, like the llamachat model pill.
+                      It opens a small dialogue to pick provider, model and
+                      thinking level. */}
+                  <div className="relative" ref={modelMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => setModelMenuOpen((open) => !open)}
+                      aria-haspopup="dialog"
+                      aria-expanded={modelMenuOpen}
+                      title="choose provider, model and thinking level"
+                      className="inline-flex items-center gap-1 rounded-full bg-pi-user-bg px-2 py-1 text-pi-control-fg cursor-pointer hover:opacity-90"
+                    >
+                      <span className="max-w-[180px] truncate">
+                        {currentModel?.id ?? selectedProvider ?? 'model'}
+                        {hasActiveSession && thinkingLevel && thinkingLevel !== 'off'
+                          ? `/${thinkingLevel}`
+                          : ''}
+                      </span>
+                      <svg
+                        width="10"
+                        height="10"
+                        viewBox="0 0 10 10"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        aria-hidden="true"
+                      >
+                        <polyline points="2,3.5 5,6.5 8,3.5" />
+                      </svg>
+                    </button>
+                    {modelMenuOpen && (
+                      <div
+                        role="dialog"
+                        aria-label="model settings"
+                        className="absolute bottom-full right-0 z-20 mb-2 flex w-64 flex-col gap-2 rounded-xl bg-pi-card-bg p-2"
+                        style={{ boxShadow: 'var(--pi-elevation-card)' }}
+                      >
+                        <label className="flex items-center justify-between gap-2 text-[11px] text-pi-muted">
+                          provider
+                          <select
+                            value={effectiveSelectedProvider}
+                            onChange={(e) => handleProviderChange(e.target.value)}
+                            disabled={isStreaming}
+                            className="max-w-[150px] font-mono text-pi-control-fg bg-pi-user-bg border-0 rounded px-1 py-0.5 cursor-pointer disabled:opacity-50 select-fit-content"
+                          >
+                            {providers.map((p) => (
+                              <option key={p} value={p}>
+                                {p}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="flex items-center justify-between gap-2 text-[11px] text-pi-muted">
+                          model
+                          <select
+                            value={selectedModelId}
+                            onChange={(e) => handleModelChange(e.target.value)}
+                            disabled={isStreaming}
+                            className="max-w-[150px] font-mono text-pi-control-fg bg-pi-user-bg border-0 rounded px-1 py-0.5 cursor-pointer disabled:opacity-50 select-fit-content"
+                          >
+                            {modelsForProvider.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.id}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {hasActiveSession && (
+                          <label className="flex items-center justify-between gap-2 text-[11px] text-pi-muted">
+                            thinking
+                            <select
+                              value={thinkingLevel}
+                              onChange={(e) => handleThinkingLevelChange(e.target.value)}
+                              disabled={!isConnected || isStreaming || currentModel?.reasoning === false}
+                              className="max-w-[150px] font-mono text-pi-control-fg bg-pi-user-bg border-0 rounded px-1 py-0.5 cursor-pointer disabled:opacity-50 select-fit-content"
+                            >
+                              {thinkingLevelOptions.map((level) => (
+                                <option key={level} value={level}>
+                                  {level}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    onClick={sendPrompt}
+                    disabled={!isConnected}
+                    title={isStreaming ? 'queue message' : 'send'}
+                    aria-label={isStreaming ? 'queue message' : 'send message'}
+                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full bg-pi-accent text-white cursor-pointer hover:opacity-90 disabled:opacity-40 disabled:cursor-default disabled:bg-pi-border-muted"
                   >
-                    <line x1="2" y1="9" x2="16" y2="9" />
-                    <polyline points="10,3 16,9 10,15" />
-                  </svg>
-                </button>
-                <button
-                  onClick={sendAbort}
-                  disabled={!isStreaming || !hasActiveSession}
-                  title="stop"
-                  className="h-[var(--composer-control-size)] aspect-square inline-flex items-center justify-center flex-shrink-0 rounded-lg border border-pi-border-muted text-pi-muted hover:text-pi-accent hover:bg-pi-user-bg cursor-pointer disabled:opacity-40 disabled:cursor-default"
-                >
-                  <svg width="20" height="20" viewBox="0 0 18 18" fill="currentColor">
-                    <rect x="4" y="4" width="10" height="10" rx="1.5" />
-                  </svg>
-                </button>
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 18 18"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <line x1="2" y1="9" x2="16" y2="9" />
+                      <polyline points="10,3 16,9 10,15" />
+                    </svg>
+                  </button>
+                  <button
+                    onClick={sendAbort}
+                    disabled={!isStreaming || !hasActiveSession}
+                    title="stop"
+                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full text-pi-muted hover:text-pi-accent hover:bg-pi-user-bg cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 18 18" fill="currentColor">
+                      <rect x="4" y="4" width="10" height="10" rx="1.5" />
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

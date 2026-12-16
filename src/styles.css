@@ -188,8 +188,11 @@ main > div:first-child {
   margin-inline: auto;
 }
 
+/* The back button is just an icon: no border, no fill. */
 main > div:first-child button {
   border-radius: 999px;
+  border: 0;
+  background: transparent;
 }
 
 /* The usage stats sit above the sheet as a quiet line, not inside it. They

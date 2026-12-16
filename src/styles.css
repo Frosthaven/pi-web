@@ -213,12 +213,44 @@ div:has(> div > .prompt-input) {
   box-shadow: 0 6px 16px -4px rgb(0 0 0 / 0.12);
 }
 
-/* Message blocks: borderless raised cards with llamachat radii. */
-.overflow-y-auto [class*='bg-pi-tool-'],
+/* Tool blocks stay quiet: no border, llamachat radii, no raised shadow. */
+.overflow-y-auto [class*='bg-pi-tool-'] {
+  border-width: 0;
+  border-radius: var(--radius-lg);
+}
+
+/* Raised cards keep the llamachat elevation. */
 .overflow-y-auto [class*='bg-pi-card-bg'] {
   border-width: 0;
   border-radius: var(--radius-lg);
   box-shadow: var(--pi-elevation-card);
+}
+
+/* Session header: centre the title like llamachat and float the back button. */
+main > div:first-child {
+  position: relative;
+  justify-content: center;
+}
+
+main > div:first-child > div.min-w-0 {
+  text-align: center;
+}
+
+/* Hide the small path line so only the title shows, like llamachat. */
+main > div:first-child > div.min-w-0 > div:first-child {
+  display: none;
+}
+
+main > div:first-child > div.min-w-0 > div:last-child {
+  font-weight: 600;
+  color: var(--color-pi-text);
+}
+
+main > div:first-child > button {
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 /* Controls: pill shapes, like llamachat icon buttons and model pills. */

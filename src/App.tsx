@@ -2193,17 +2193,19 @@ function MessageBubble({ msg }: { msg: MessageEntry }) {
   );
   const hasToolPart = msg.parts.some((part) => part.type === 'tool');
   const isToolOnlyMessage = !isUser && !isSteering && hasToolPart && !hasVisibleTextPart;
-  const bubbleToneClass = isUser
-    ? 'bg-pi-card-bg border border-pi-border-muted'
+
+  // llamachat layout: a user message is a right-aligned bubble, assistant text
+  // sits plain on the page, and tool-only output stays a quiet muted block.
+  const wrapperClass = isUser ? 'mb-2 flex min-w-0 justify-end' : 'mb-2 min-w-0';
+  const bubbleClass = isUser
+    ? 'max-w-[85%] rounded-lg bg-pi-user-bg px-3 py-1.5'
     : isToolOnlyMessage
-      ? 'bg-pi-tool-success border border-pi-border-muted'
-      : 'bg-pi-tool-pending border border-pi-border-muted';
+      ? 'rounded-lg bg-pi-tool-pending px-2 py-1.5'
+      : 'px-2 py-1.5';
 
   return (
-    <div className="mb-2 min-w-0">
-      <div
-        className={`rounded-lg ${isToolOnlyMessage ? 'p-0' : 'px-2 py-1.5'} min-w-0 overflow-hidden ${bubbleToneClass}`}
-      >
+    <div className={wrapperClass}>
+      <div className={`min-w-0 overflow-hidden ${bubbleClass}`}>
         <div
           className={`text-xs md:text-sm leading-relaxed break-words min-w-0 ${isSteering ? 'text-pi-muted' : ''}`}
         >

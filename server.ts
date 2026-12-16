@@ -79,7 +79,9 @@ async function listFolders(cwdQuery?: string | null): Promise<{
   error?: string;
 }> {
   const requested = cwdQuery ? resolve(cwdQuery) : HOME_DIR;
-  const cwd = isWithinRoot(requested, HOME_DIR) ? requested : HOME_DIR;
+  // The folder browser is not confined to the home directory. A pi session can
+  // run in any folder, for example under /mnt, and must stay reachable.
+  const cwd = requested;
 
   try {
     const entries = await readdir(cwd, { withFileTypes: true });
@@ -88,11 +90,11 @@ async function listFolders(cwdQuery?: string | null): Promise<{
       .map((entry) => ({ name: entry.name, path: join(cwd, entry.name) }))
       .sort((a, b) => a.name.localeCompare(b.name));
 
-    return { cwd, root: HOME_DIR, folders };
+    return { cwd, root: '/', folders };
   } catch (err) {
     return {
       cwd,
-      root: HOME_DIR,
+      root: '/',
       folders: [],
       error: `unable to read ${cwd}: ${String(err)}`,
     };

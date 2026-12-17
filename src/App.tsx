@@ -594,6 +594,8 @@ export default function App() {
     return summary?.firstPrompt ?? null;
   }, [sessions, activeSessionFile]);
   const isProjectsView = pathSegments.length === 0;
+  const isRecentView =
+    isProjectsView && new URLSearchParams(routeLocation.search).get('recent') === '1';
   const isSessionsView = pathSegments.length === 1;
   const isHistoryView = pathSegments.length === 2;
   const isNewSessionRoute = sessionIdParam === NEW_SESSION_ROUTE_PARAM;
@@ -619,6 +621,9 @@ export default function App() {
   const currentModelRef = useRef<Model | null>(null);
   const sessionsRef = useRef<SessionSummary[]>([]);
   const activeSessionFileRef = useRef<string | null>(null);
+  // Whether the current session was opened from the recent sessions view, so
+  // its back button returns there.
+  const recentOriginRef = useRef(false);
   const hasActiveSessionRef = useRef(false);
   const pendingSessionRef = useRef<{
     cwd?: string;
@@ -866,8 +871,8 @@ export default function App() {
       selectedProjectCwd ? sessions.filter((session) => session.cwd === selectedProjectCwd) : [],
     [selectedProjectCwd, sessions],
   );
-  // The most recent sessions across every folder, shown first on the start page.
-  const recentSessions = useMemo(() => sessions.slice(0, 8), [sessions]);
+  // The most recent sessions across every folder, for the recent sessions view.
+  const recentSessions = useMemo(() => sessions.slice(0, 30), [sessions]);
 
   useEffect(() => {
     if (selectedProvider !== effectiveSelectedProvider) {
@@ -1716,7 +1721,15 @@ export default function App() {
     navigate(projectsRoutePath(selectedProjectCwd ?? folderBrowserCwd));
   }
 
+  function openRecentSessions() {
+    navigate('/?recent=1');
+  }
+
   function goBackToSessions() {
+    if (recentOriginRef.current) {
+      navigate('/?recent=1');
+      return;
+    }
     if (!selectedProjectCwd) {
       navigate(projectsRoutePath(folderBrowserCwd));
       return;
@@ -1909,29 +1922,27 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-full bg-pi-page-bg text-pi-text text-sm font-mono overflow-hidden">
-      {isProjectsView && (
+      {isProjectsView && isRecentView && (
         <main className="flex-1 overflow-y-auto px-4 py-5 md:px-6">
-          {recentSessions.length > 0 && (
-            <div className="mx-auto mb-6 max-w-3xl">
-              <div className="mb-2 text-xs text-pi-muted">recent sessions</div>
-              <div className="flex flex-col gap-2">
-                {recentSessions.map((s) => (
-                  <button
-                    key={`${s.cwd}/${s.file}`}
-                    onClick={() => switchSession(s.cwd, s.file)}
-                    className="rounded-lg bg-pi-card-bg px-3 py-2 text-left hover:bg-pi-user-bg cursor-pointer"
-                    style={{ boxShadow: 'var(--pi-elevation-card)' }}
-                  >
-                    <div className="truncate text-pi-text">{s.firstPrompt || s.id.slice(0, 8)}</div>
-                    <div className="truncate text-[11px] text-pi-dim">
-                      {shortenCwd(s.cwd)} · {s.messageCount} msgs ·{' '}
-                      {s.timestamp ? new Date(s.timestamp).toLocaleString() : ''}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          <SessionPicker
+            title="recent sessions"
+            subtitle="all folders, newest first"
+            showCwd
+            projectCwd=""
+            sessions={recentSessions}
+            onBack={goBackToProjects}
+            onCreateSession={() => newSessionInFolder(folderBrowserCwd ?? '/')}
+            onSelectSession={(cwd, file) => {
+              recentOriginRef.current = true;
+              switchSession(cwd, file);
+            }}
+            onDeleteSession={deleteSession}
+          />
+        </main>
+      )}
+
+      {isProjectsView && !isRecentView && (
+        <main className="flex-1 overflow-y-auto px-4 py-5 md:px-6">
           <FolderBrowser
             cwd={folderBrowserCwd}
             folders={folderEntries}
@@ -1941,6 +1952,7 @@ export default function App() {
             onBrowseIntoFolder={browseIntoFolder}
             onBrowseToParent={browseToParentFolder}
             onOpenCurrentFolder={openCurrentFolder}
+            onOpenRecent={openRecentSessions}
           />
         </main>
       )}
@@ -1952,7 +1964,10 @@ export default function App() {
             sessions={sessionsForSelectedProject}
             onBack={goBackToProjects}
             onCreateSession={() => newSessionInFolder(selectedProjectCwd)}
-            onSelectSession={switchSession}
+            onSelectSession={(cwd, file) => {
+              recentOriginRef.current = false;
+              switchSession(cwd, file);
+            }}
             onDeleteSession={deleteSession}
           />
         </main>
@@ -2388,6 +2403,7 @@ function FolderBrowser({
   onBrowseIntoFolder,
   onBrowseToParent,
   onOpenCurrentFolder,
+  onOpenRecent,
 }: {
   cwd: string | null;
   folders: FolderEntry[];
@@ -2397,6 +2413,7 @@ function FolderBrowser({
   onBrowseIntoFolder: (path: string) => void;
   onBrowseToParent: () => void;
   onOpenCurrentFolder: () => void;
+  onOpenRecent: () => void;
 }) {
   return (
     <div className="mx-auto max-w-3xl">
@@ -2408,6 +2425,26 @@ function FolderBrowser({
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={onOpenRecent}
+            title="recent sessions"
+            aria-label="recent sessions"
+            className="inline-flex items-center justify-center h-10 w-10 shrink-0 aspect-square rounded-lg border border-pi-border-muted text-pi-muted hover:text-pi-accent hover:bg-pi-user-bg cursor-pointer"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="9" cy="9" r="6.5" />
+              <polyline points="9,5.5 9,9 11.5,10.5" />
+            </svg>
+          </button>
           <button
             onClick={onOpenCurrentFolder}
             disabled={!cwd}
@@ -2486,6 +2523,9 @@ function SessionPicker({
   onCreateSession,
   onSelectSession,
   onDeleteSession,
+  title,
+  subtitle,
+  showCwd,
 }: {
   projectCwd: string;
   sessions: SessionSummary[];
@@ -2493,14 +2533,19 @@ function SessionPicker({
   onCreateSession: () => void;
   onSelectSession: (cwd: string, file: string) => void;
   onDeleteSession: (cwd: string, file: string) => void;
+  title?: string;
+  subtitle?: string;
+  showCwd?: boolean;
 }) {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex items-start gap-3 justify-between">
         <div className="min-w-0">
-          <h1 className="text-base md:text-lg font-semibold text-pi-accent">choose a session</h1>
-          <p className="text-pi-muted mt-1 truncate" title={projectCwd}>
-            {projectCwd}
+          <h1 className="text-base md:text-lg font-semibold text-pi-accent">
+            {title ?? 'choose a session'}
+          </h1>
+          <p className="text-pi-muted mt-1 truncate" title={subtitle ?? projectCwd}>
+            {subtitle ?? projectCwd}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -2571,6 +2616,12 @@ function SessionPicker({
                 >
                   <div className="text-sm text-pi-text truncate pr-8">{label}</div>
                   <div className="text-[11px] text-pi-muted mt-1 flex items-center gap-1.5 flex-wrap">
+                    {showCwd && (
+                      <>
+                        <span className="truncate max-w-[160px]">{shortenCwd(session.cwd)}</span>
+                        <span>·</span>
+                      </>
+                    )}
                     <span>{session.messageCount} msgs</span>
                     <span>·</span>
                     <span>{time}</span>

@@ -1650,6 +1650,12 @@ export default function App() {
       await hydrateSessionMessages(cwd, file);
     } finally {
       setSessionLoading(false);
+      // A freshly loaded session lands at its newest message.
+      requestAnimationFrame(() => {
+        const el = threadRef.current;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+      setStick(true);
     }
 
     if (startSession(cwd, file)) {
@@ -2213,7 +2219,13 @@ export default function App() {
                 disabled={!hasActiveSession}
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                /* Enter inserts a newline; only the send button submits. */
+                onKeyDown={(e) => {
+                  // Enter inserts a newline; Cmd, Ctrl or Windows+Enter submits.
+                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    sendPrompt();
+                  }
+                }}
                 className="prompt-input w-full bg-transparent text-pi-control-fg border-0 px-0 py-1 font-mono leading-5 resize-none min-h-[var(--composer-control-size)] max-h-[200px] outline-none disabled:opacity-50 disabled:cursor-default"
               />
               <div className="pi-controls flex items-center gap-2">
@@ -2692,7 +2704,12 @@ function Part({ part }: { part: MessagePart }) {
 // Thinking is collapsed by default into a single "Thinking" row that toggles,
 // like the reasoning row in llamachat.
 function ThinkingPart({ part }: { part: MessagePart }) {
-  const [open, setOpen] = useState(false);
+  // Like the pi collapse extension: expanded while the model is thinking,
+  // collapsed by itself once the thinking is done. A click still toggles.
+  const [open, setOpen] = useState(!part.done);
+  useEffect(() => {
+    setOpen(!part.done);
+  }, [part.done]);
   const text = (part.content || '').trim();
   if (!text) return null;
   return (
@@ -2701,7 +2718,7 @@ function ThinkingPart({ part }: { part: MessagePart }) {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         title={open ? 'hide thinking' : 'show thinking'}
-        className="flex w-full items-center justify-between gap-2 text-[11px] text-pi-muted hover:text-pi-accent cursor-pointer"
+        className="flex w-full items-center gap-2 text-[11px] text-pi-muted hover:text-pi-accent cursor-pointer"
       >
         <span>Thinking</span>
         <svg
@@ -2742,6 +2759,7 @@ function ToolPart({ part }: { part: MessagePart }) {
       >
         {!part.done && <span className="pi-spinner" aria-hidden="true" />}
         <span className="truncate">{part.name || 'tool'}</span>
+        <span className="truncate text-pi-dim">{toolCallSummary(part)}</span>
         <svg
           width="10"
           height="10"
@@ -2760,6 +2778,34 @@ function ToolPart({ part }: { part: MessagePart }) {
       {open && <div className="mt-1">{renderToolBody(part)}</div>}
     </div>
   );
+}
+
+// A one-line summary of a tool call, in the style of the pi collapse
+// extension: the first meaningful command line, or the target path for file
+// tools, with a line count when the command spans lines.
+function toolCallSummary(part: MessagePart): string {
+  const args = asRecord(part.args);
+  const command =
+    typeof args?.command === 'string'
+      ? args.command
+      : typeof args?.code === 'string'
+        ? args.code
+        : undefined;
+  if (command) {
+    const lines = command.split('\n');
+    const first = lines.find((line) => line.trim().length > 0) ?? lines[0] ?? '';
+    const trimmed = first.trim();
+    const base = trimmed.length > 60 ? `${trimmed.slice(0, 60)}…` : trimmed;
+    return lines.length > 1 ? `${base} (${lines.length} lines)` : base;
+  }
+  const path =
+    typeof args?.path === 'string'
+      ? args.path
+      : typeof args?.file_path === 'string'
+        ? args.file_path
+        : undefined;
+  if (path) return path.split('/').pop() || path;
+  return '';
 }
 
 function renderToolBody(part: MessagePart) {

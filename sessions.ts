@@ -16,6 +16,10 @@ export interface SessionSummary {
   cwd: string;
   timestamp: string;
   firstPrompt?: string;
+  // The display name set with /name, when the session has one.
+  name?: string;
+  // Timestamp of the last entry in the file, used to order by last activity.
+  lastActivity?: string;
   messageCount: number;
 }
 
@@ -86,7 +90,9 @@ export async function listSessions(opts: {
     // session directory does not exist or is unreadable
   }
 
-  results.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  results.sort((a, b) =>
+    (b.lastActivity ?? b.timestamp).localeCompare(a.lastActivity ?? a.timestamp),
+  );
   return results.slice(0, limit);
 }
 
@@ -164,6 +170,8 @@ async function readSessionHeader(filePath: string): Promise<SessionSummary | nul
 
   let header: Record<string, unknown> | null = null;
   let firstPrompt: string | undefined;
+  let name: string | undefined;
+  let lastActivity: string | undefined;
   let messageCount = 0;
 
   try {
@@ -174,8 +182,24 @@ async function readSessionHeader(filePath: string): Promise<SessionSummary | nul
       try {
         const parsed = JSON.parse(trimmed);
 
+        // Track the newest entry timestamp so lists order by last activity,
+        // not by when the session started.
+        const entryTimestamp =
+          typeof parsed.timestamp === 'string' ? parsed.timestamp : undefined;
+        if (entryTimestamp && (!lastActivity || entryTimestamp > lastActivity)) {
+          lastActivity = entryTimestamp;
+        }
+
         if (!header && parsed.type === 'session') {
           header = parsed;
+          continue;
+        }
+
+        // The latest /name entry wins, so a renamed session shows its new name.
+        if (parsed.type === 'session_info') {
+          if (typeof parsed.name === 'string' && parsed.name.trim().length > 0) {
+            name = parsed.name;
+          }
           continue;
         }
 
@@ -210,6 +234,8 @@ async function readSessionHeader(filePath: string): Promise<SessionSummary | nul
     cwd: typeof header.cwd === 'string' ? header.cwd : '',
     timestamp: typeof header.timestamp === 'string' ? header.timestamp : '',
     firstPrompt,
+    name,
+    lastActivity,
     messageCount,
   };
 }

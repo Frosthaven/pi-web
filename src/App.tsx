@@ -7,6 +7,8 @@ type SessionSummary = {
   cwd: string;
   timestamp: string;
   firstPrompt?: string;
+  // The display name set with /name, when the session has one.
+  name?: string;
   messageCount: number;
   isActive?: boolean;
   isWorking?: boolean;
@@ -591,7 +593,7 @@ export default function App() {
       (s) =>
         s.file === activeSessionFile || s.file.split('/').pop() === base || s.id === activeSessionFile,
     );
-    return summary?.firstPrompt ?? null;
+    return summary?.name ?? summary?.firstPrompt ?? null;
   }, [sessions, activeSessionFile]);
   const isProjectsView = pathSegments.length === 0;
   const isRecentView =
@@ -2595,7 +2597,7 @@ function SessionPicker({
       ) : (
         <div className="space-y-2">
           {sessions.map((session) => {
-            const label = session.firstPrompt || session.id.slice(0, 8);
+            const label = session.name || session.firstPrompt || session.id.slice(0, 8);
             const time = session.timestamp ? new Date(session.timestamp).toLocaleString() : '';
             const isWorking = Boolean(session.isWorking);
             const isActive = Boolean(session.isActive);

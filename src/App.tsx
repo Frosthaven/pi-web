@@ -606,6 +606,10 @@ export default function App() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
+  // Whether the thread is pinned to the bottom. Auto-scroll only runs while it
+  // is; scrolling up releases the pin and a button restores it.
+  const [stickToBottom, setStickToBottom] = useState(true);
+  const stickToBottomRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const streamingMessageIdRef = useRef<string | null>(null);
@@ -719,10 +723,31 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [isSessionsView, selectedProjectCwd]);
 
+  function setStick(value: boolean) {
+    stickToBottomRef.current = value;
+    setStickToBottom(value);
+  }
+
+  function handleThreadScroll() {
+    const el = threadRef.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    if (atBottom !== stickToBottomRef.current) setStick(atBottom);
+  }
+
+  function jumpToLatest() {
+    const el = threadRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    setStick(true);
+  }
+
   useEffect(() => {
     if (!threadRef.current) return;
+    if (!stickToBottomRef.current) return;
     requestAnimationFrame(() => {
-      if (threadRef.current) threadRef.current.scrollTop = threadRef.current.scrollHeight;
+      if (threadRef.current && stickToBottomRef.current) {
+        threadRef.current.scrollTop = threadRef.current.scrollHeight;
+      }
     });
   }, [
     currentMessages,
@@ -891,6 +916,11 @@ export default function App() {
         return;
       }
       if (msg.type === 'rpc_event') handleRpcEvent(msg.event as RpcEvent);
+      if (msg.type === 'session_state') {
+        // The server reports whether the agent is working, including right
+        // after a refresh, so the working line and stop button stay true.
+        setIsStreaming(Boolean(msg.isWorking));
+      }
       if (msg.type === 'error') {
         console.error('[pi-web]', msg.message);
         if (typeof msg.message === 'string') {
@@ -1973,7 +2003,11 @@ export default function App() {
             </button>
           </div>
 
-          <div ref={threadRef} className="flex-1 overflow-y-auto px-4 py-2 md:px-6">
+          <div
+            ref={threadRef}
+            onScroll={handleThreadScroll}
+            className="flex-1 overflow-y-auto px-4 py-2 md:px-6"
+          >
             {currentMessages.length === 0 && promptQueue.length === 0 ? (
               <div className="flex items-center justify-center h-full text-pi-muted text-base">
                 choose a session and start prompting.
@@ -2024,6 +2058,32 @@ export default function App() {
                 ].map((msg) => <MessageBubble key={msg.id} msg={msg} />);
               })()
             )}
+            {!stickToBottom && (
+              <div className="sticky bottom-2 z-10 flex justify-end">
+                <button
+                  onClick={jumpToLatest}
+                  title="jump to latest"
+                  aria-label="jump to latest"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-pi-card-bg text-pi-muted hover:text-pi-accent cursor-pointer"
+                  style={{ boxShadow: "var(--pi-elevation-card)" }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="8" y1="2" x2="8" y2="14" />
+                    <polyline points="3,9 8,14 13,9" />
+                  </svg>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="pi-statusbar flex items-center gap-3 px-4 py-1.5 md:px-6 border-t border-pi-border-muted bg-pi-card-bg text-xs text-pi-muted flex-wrap">
@@ -2035,7 +2095,9 @@ export default function App() {
               </span>
             )}
             {sessionStats && (
-              <span className="flex items-center gap-2 text-pi-dim flex-wrap">
+              /* Pinned to the right edge so the working line changing width
+                 never moves the usage figures. */
+              <span className="flex items-center gap-2 text-pi-dim ml-auto flex-wrap">
                 {sessionStats.tokens.input > 0 && (
                   <span>↑{formatTokens(sessionStats.tokens.input)}</span>
                 )}
@@ -2119,12 +2181,7 @@ export default function App() {
                 disabled={!hasActiveSession}
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    sendPrompt();
-                  }
-                }}
+                /* Enter inserts a newline; only the send button submits. */
                 className="prompt-input w-full bg-transparent text-pi-control-fg border-0 px-0 py-1 font-mono leading-5 resize-none min-h-[var(--composer-control-size)] max-h-[200px] outline-none disabled:opacity-50 disabled:cursor-default"
               />
               <div className="pi-controls flex items-center gap-2">

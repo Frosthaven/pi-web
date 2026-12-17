@@ -448,10 +448,12 @@ function createManagedSession(
       if (event.type === 'agent_start') {
         managed.isAgentRunning = true;
         clearIdleCleanupTimer(managed);
+        broadcast(managed, { type: 'session_state', isWorking: true });
       }
       if (event.type === 'agent_end') {
         managed.isAgentRunning = false;
         cleanupIfIdle(managed);
+        broadcast(managed, { type: 'session_state', isWorking: false });
       }
       updateSessionModelCapability(managed, event);
       registerDiscoveredSessionKey(managed, event);
@@ -532,6 +534,9 @@ wss.on('connection', (ws: WebSocket) => {
       managed.clients.add(ws);
       clearIdleCleanupTimer(managed);
       socketBindings.set(ws, managed);
+      // Tell a fresh or refreshed client whether the agent is already working,
+      // so the working line and the stop button reflect the real state.
+      sendToSocket(ws, { type: 'session_state', isWorking: managed.isAgentRunning });
       return;
     }
 

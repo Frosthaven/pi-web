@@ -2728,8 +2728,44 @@ function ThinkingPart({ part }: { part: MessagePart }) {
   );
 }
 
+// Tool calls render as a collapsible row named after the tool, so the
+// transcript stays compact. Expanding shows the command and its output.
 function ToolPart({ part }: { part: MessagePart }) {
-  const result = useMemo(() => formatToolExecutionForDisplay(part), [part]);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="my-0.5">
+      <button
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        title={open ? 'hide tool output' : 'show tool output'}
+        className="flex w-full items-center gap-2 text-[11px] text-pi-muted hover:text-pi-accent cursor-pointer"
+      >
+        {!part.done && <span className="pi-spinner" aria-hidden="true" />}
+        <span className="truncate">{part.name || 'tool'}</span>
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={open ? 'rotate-90' : ''}
+          aria-hidden="true"
+        >
+          <polyline points="3.5,2 7,5 3.5,8" />
+        </svg>
+      </button>
+      {open && <div className="mt-1">{renderToolBody(part)}</div>}
+    </div>
+  );
+}
+
+function renderToolBody(part: MessagePart) {
+  // No hooks here: this runs inside a conditional branch, so the hook count of
+  // ToolPart must not change when the row expands.
+  const result = formatToolExecutionForDisplay(part);
   const preMaxHeightClass = part.name === 'edit' ? '' : 'max-h-64';
   const preOverflowClass = part.name === 'edit' ? 'overflow-x-auto' : 'overflow-auto';
 

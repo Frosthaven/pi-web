@@ -2048,7 +2048,10 @@ export default function App() {
                     (msg.role === 'user' || msg.role === 'assistant') &&
                     (msg.role === 'user' ||
                       msg.parts.some(
-                        (p) => p.type === 'tool' || (p.type === 'text' && (p.content ?? '').trim()),
+                        (p) =>
+                          p.type === 'tool' ||
+                          (p.type === 'text' && (p.content ?? '').trim()) ||
+                          (p.type === 'thinking' && (p.content ?? '').trim()),
                       )),
                 );
                 const steeringMessages = currentMessages.filter(
@@ -2678,12 +2681,51 @@ function Part({ part }: { part: MessagePart }) {
     return <div dangerouslySetInnerHTML={{ __html: formatText(part.content || '') }} />;
   }
   if (part.type === 'thinking') {
-    return null;
+    return <ThinkingPart part={part} />;
   }
   if (part.type === 'tool') {
     return <ToolPart part={part} />;
   }
   return null;
+}
+
+// Thinking is collapsed by default into a single "Thinking" row that toggles,
+// like the reasoning row in llamachat.
+function ThinkingPart({ part }: { part: MessagePart }) {
+  const [open, setOpen] = useState(false);
+  const text = (part.content || '').trim();
+  if (!text) return null;
+  return (
+    <div className="my-1">
+      <button
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        title={open ? 'hide thinking' : 'show thinking'}
+        className="flex w-full items-center justify-between gap-2 text-[11px] text-pi-muted hover:text-pi-accent cursor-pointer"
+      >
+        <span>Thinking</span>
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={open ? 'rotate-90' : ''}
+          aria-hidden="true"
+        >
+          <polyline points="3.5,2 7,5 3.5,8" />
+        </svg>
+      </button>
+      {open && (
+        <div className="mt-1 whitespace-pre-wrap break-words border-l border-pi-border-muted pl-2 text-xs text-pi-muted">
+          {text}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ToolPart({ part }: { part: MessagePart }) {

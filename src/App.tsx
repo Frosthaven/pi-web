@@ -2730,12 +2730,9 @@ function Part({ part }: { part: MessagePart }) {
 // Thinking is collapsed by default into a single "Thinking" row that toggles,
 // like the reasoning row in llamachat.
 function ThinkingPart({ part }: { part: MessagePart }) {
-  // Like the pi collapse extension: expanded while the model is thinking,
-  // collapsed by itself once the thinking is done. A click still toggles.
-  const [open, setOpen] = useState(!part.done);
-  useEffect(() => {
-    setOpen(!part.done);
-  }, [part.done]);
+  // Like the pi collapse extension: collapsed from the start, a click expands
+  // it, and it stays in whatever state the user chose until clicked again.
+  const [open, setOpen] = useState(false);
   const text = (part.content || '').trim();
   if (!text) return null;
   return (

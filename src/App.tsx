@@ -879,6 +879,28 @@ export default function App() {
   // The most recent sessions across every folder, for the recent sessions view.
   const recentSessions = useMemo(() => sessions.slice(0, 30), [sessions]);
 
+  // While a session is open but its messages have not arrived yet, show the
+  // loading spinner instead of the empty-state placeholder. This covers a
+  // refresh, where the session list and the messages load asynchronously.
+  useEffect(() => {
+    if (!isHistoryView || !activeSessionFile) {
+      setSessionLoading(false);
+      return;
+    }
+    if (currentMessages.length > 0) {
+      setSessionLoading(false);
+      return;
+    }
+    const summary = sessions.find(
+      (s) => s.cwd === selectedProjectCwd && s.file === activeSessionFile,
+    );
+    if (summary && summary.messageCount === 0) {
+      setSessionLoading(false);
+      return;
+    }
+    setSessionLoading(true);
+  }, [isHistoryView, activeSessionFile, currentMessages.length, sessions, selectedProjectCwd]);
+
   useEffect(() => {
     if (selectedProvider !== effectiveSelectedProvider) {
       // Synchronising derived state is intentional here.

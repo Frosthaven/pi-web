@@ -184,8 +184,7 @@ async function readSessionHeader(filePath: string): Promise<SessionSummary | nul
 
         // Track the newest entry timestamp so lists order by last activity,
         // not by when the session started.
-        const entryTimestamp =
-          typeof parsed.timestamp === 'string' ? parsed.timestamp : undefined;
+        const entryTimestamp = typeof parsed.timestamp === 'string' ? parsed.timestamp : undefined;
         if (entryTimestamp && (!lastActivity || entryTimestamp > lastActivity)) {
           lastActivity = entryTimestamp;
         }

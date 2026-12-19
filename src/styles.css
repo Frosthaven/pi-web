@@ -162,7 +162,8 @@ samp,
     --pi-sheet-bg: oklch(26.9% 0 0);
 
     --pi-elevation-card:
-      0 2px 4px rgb(0 0 0 / 0.2), 0 6px 12px -3px rgb(0 0 0 / 0.3), 0 16px 28px -6px rgb(0 0 0 / 0.4);
+      0 2px 4px rgb(0 0 0 / 0.2), 0 6px 12px -3px rgb(0 0 0 / 0.3),
+      0 16px 28px -6px rgb(0 0 0 / 0.4);
   }
 }
 

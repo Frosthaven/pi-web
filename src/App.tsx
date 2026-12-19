@@ -594,7 +594,9 @@ export default function App() {
     const base = activeSessionFile.split('/').pop();
     const summary = sessions.find(
       (s) =>
-        s.file === activeSessionFile || s.file.split('/').pop() === base || s.id === activeSessionFile,
+        s.file === activeSessionFile ||
+        s.file.split('/').pop() === base ||
+        s.id === activeSessionFile,
     );
     return summary?.name ?? summary?.firstPrompt ?? null;
   }, [sessions, activeSessionFile]);
@@ -2125,7 +2127,7 @@ export default function App() {
                   title="jump to latest"
                   aria-label="jump to latest"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-pi-card-bg text-pi-muted hover:text-pi-accent cursor-pointer"
-                  style={{ boxShadow: "var(--pi-elevation-card)" }}
+                  style={{ boxShadow: 'var(--pi-elevation-card)' }}
                 >
                   <svg
                     width="16"
@@ -2352,7 +2354,9 @@ export default function App() {
                             <select
                               value={thinkingLevel}
                               onChange={(e) => handleThinkingLevelChange(e.target.value)}
-                              disabled={!isConnected || isStreaming || currentModel?.reasoning === false}
+                              disabled={
+                                !isConnected || isStreaming || currentModel?.reasoning === false
+                              }
                               className="max-w-[150px] font-mono text-pi-control-fg bg-pi-user-bg border-0 rounded px-1 py-0.5 cursor-pointer disabled:opacity-50 select-fit-content"
                             >
                               {thinkingLevelOptions.map((level) => (

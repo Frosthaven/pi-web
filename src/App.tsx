@@ -2730,17 +2730,30 @@ function Part({ part }: { part: MessagePart }) {
 // Thinking is collapsed by default into a single "Thinking" row that toggles,
 // like the reasoning row in llamachat.
 function ThinkingPart({ part }: { part: MessagePart }) {
-  // Like the pi collapse extension: collapsed from the start, a click expands
-  // it, and it stays in whatever state the user chose until clicked again.
+  // Like the pi collapse extension: collapsed from the start, and a click
+  // anywhere on the block toggles it, so collapsing works the same way as in
+  // the pi terminal UI.
   const [open, setOpen] = useState(false);
+  const press = useRef<{ x: number; y: number } | null>(null);
   const text = (part.content || '').trim();
   if (!text) return null;
   return (
-    <div className="my-1">
+    <div
+      className="my-1 cursor-pointer"
+      title={open ? 'hide thinking' : 'show thinking'}
+      onMouseDown={(event) => {
+        press.current = { x: event.clientX, y: event.clientY };
+      }}
+      onClick={(event) => {
+        // Dragging to select text is not a click: keep the block as it is.
+        const from = press.current;
+        press.current = null;
+        if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4) return;
+        setOpen((value) => !value);
+      }}
+    >
       <button
-        onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        title={open ? 'hide thinking' : 'show thinking'}
         className="flex w-full items-center gap-2 text-[11px] text-pi-muted hover:text-pi-accent cursor-pointer"
       >
         <span>Thinking</span>
